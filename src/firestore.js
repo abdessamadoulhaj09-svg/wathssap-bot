@@ -1,4 +1,5 @@
 import { initializeApp, getApps, cert } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "gen-lang-client-0952621085";
 const DATABASE_ID =
