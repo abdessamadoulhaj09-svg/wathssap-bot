@@ -22,7 +22,9 @@ const app =
     ? initializeApp({ credential: cert(serviceAccount), projectId: PROJECT_ID })
     : initializeApp({ projectId: PROJECT_ID });
 export const db = getFirestore(app, DATABASE_ID);
-
+function sanitizeDocId(id) {
+  return String(id || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+}
 let cachedAgencyUid = null;
 
 function userDoc(uid) {
