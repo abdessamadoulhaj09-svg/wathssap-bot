@@ -1,6 +1,4 @@
-import { initializeApp, getApps } from "firebase-admin/app";
-import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { sanitizeDocId } from "./security.js";
+import { initializeApp, getApps, cert } from "firebase-admin/app";
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "gen-lang-client-0952621085";
 const DATABASE_ID =
@@ -12,7 +10,16 @@ const PRIMARY_ADMIN_EMAIL = (
   .trim()
   .toLowerCase();
 
-const app = getApps().length > 0 ? getApps()[0] : initializeApp({ projectId: PROJECT_ID });
+const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
+  ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+  : undefined;
+
+const app =
+  getApps().length > 0
+    ? getApps()[0]
+    : serviceAccount
+    ? initializeApp({ credential: cert(serviceAccount), projectId: PROJECT_ID })
+    : initializeApp({ projectId: PROJECT_ID });
 export const db = getFirestore(app, DATABASE_ID);
 
 let cachedAgencyUid = null;
