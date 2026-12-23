@@ -1,5 +1,5 @@
 import { initializeApp, getApps, cert } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
 
 const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || "gen-lang-client-0952621085";
 const DATABASE_ID =
@@ -21,14 +21,17 @@ const app =
     : serviceAccount
     ? initializeApp({ credential: cert(serviceAccount), projectId: PROJECT_ID })
     : initializeApp({ projectId: PROJECT_ID });
+
 export const db = getFirestore(app, DATABASE_ID);
+
 function sanitizeDocId(id) {
   return String(id || "").replace(/[^a-zA-Z0-9_-]/g, "_");
 }
+
 let cachedAgencyUid = null;
 
 function userDoc(uid) {
-  return db.collection("users").document(uid);
+  return db.collection("users").doc(uid);
 }
 
 /**
@@ -37,7 +40,7 @@ function userDoc(uid) {
  */
 export async function resolveAgencyUid() {
   if (process.env.AGENCY_UID && process.env.AGENCY_UID.trim()) {
-    return sanitizeDocId(process.env.AGENCY_UID.trim(), "agency");
+    return sanitizeDocId(process.env.AGENCY_UID.trim());
   }
   if (cachedAgencyUid) return cachedAgencyUid;
 
@@ -71,9 +74,9 @@ export async function resolveAgencyUid() {
  * Returns true if this is the first time seeing the message; false if duplicate.
  */
 export async function claimMessageId(uid, waMessageId) {
-  const safeId = sanitizeDocId(waMessageId, "");
+  const safeId = sanitizeDocId(waMessageId);
   if (!safeId) return true;
-  const ref = userDoc(uid).collection("webhook_dedupe").document(safeId);
+  const ref = userDoc(uid).collection("webhook_dedupe").doc(safeId);
   try {
     await ref.create({
       waMessageId: safeId,
@@ -98,7 +101,7 @@ export async function getActiveTrips(uid) {
 
 export async function getOrCreateConversationByPhone(uid, { phoneDisplay, phoneDocKey, profileName }) {
   const convId = `wa_${phoneDocKey}`;
-  const ref = userDoc(uid).collection("conversations").document(convId);
+  const ref = userDoc(uid).collection("conversations").doc(convId);
   const snap = await ref.get();
   if (snap.exists) {
     return { id: snap.id, ref, ...snap.data() };
@@ -127,7 +130,7 @@ export async function getOrCreateConversationByPhone(uid, { phoneDisplay, phoneD
 export async function getRecentMessages(uid, conversationId, limitCount = 8) {
   const snap = await userDoc(uid)
     .collection("conversations")
-    .document(conversationId)
+    .doc(conversationId)
     .collection("messages")
     .orderBy("createdAt", "desc")
     .limit(limitCount)
@@ -154,8 +157,8 @@ export async function appendMessageAndUpdateConv(
     incrementUnread = false,
   }
 ) {
-  const convRef = userDoc(uid).collection("conversations").document(conversationId);
-  const msgRef = convRef.collection("messages").document();
+  const convRef = userDoc(uid).collection("conversations").doc(conversationId);
+  const msgRef = convRef.collection("messages").doc();
   const safeBody = String(body ?? "").slice(0, 4000);
 
   await msgRef.set({
@@ -188,8 +191,8 @@ export async function upsertClient(uid, { fullName, phone, preferredLang = "fr",
   const cleanPhone = String(phone ?? "").trim().slice(0, 40);
   if (cleanPhone.length < 6) return;
 
-  const safeId = sanitizeDocId(cleanPhone.replace(/[^a-zA-Z0-9]/g, "_"), `client_${Date.now()}`);
-  const ref = userDoc(uid).collection("clients").document(safeId);
+  const safeId = sanitizeDocId(cleanPhone.replace(/[^a-zA-Z0-9]/g, "_")) || `client_${Date.now()}`;
+  const ref = userDoc(uid).collection("clients").doc(safeId);
   const snap = await ref.get();
   if (snap.exists) {
     await ref.update({
@@ -229,7 +232,7 @@ export async function createPendingBooking(uid, { trip, clientName, clientPhone,
   const cleanName = String(clientName).trim().slice(0, 120);
   const cleanPhone = String(clientPhone).trim().slice(0, 40);
 
-  const ref = userDoc(uid).collection("bookings").document();
+  const ref = userDoc(uid).collection("bookings").doc();
   await ref.set({
     userId: uid,
     tripId: trip.id,
@@ -259,7 +262,7 @@ export async function createPendingBooking(uid, { trip, clientName, clientPhone,
 }
 
 export async function logAction(uid, action, target, details) {
-  await userDoc(uid).collection("audit_logs").document().set({
+  await userDoc(uid).collection("audit_logs").doc().set({
     userId: uid,
     actorEmail: "whatsapp-webhook@youssratravel",
     actorRole: "SYSTEM",
